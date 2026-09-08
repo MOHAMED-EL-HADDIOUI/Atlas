@@ -1,0 +1,18 @@
+syntax = "proto3";
+package atlas.v1;
+option go_package = "github.com/atlas/platform/proto;proto";
+message Dataset { string id=1; string source_id=2; string name=3; string schema_version=4; }
+message ProfileRequest { string dataset_id=1; string path=2; int32 sample_rows=3; }
+message QualityRequest { string dataset_id=1; string rules_yaml=2; }
+message PipelineSpec { string name=1; string spec_yaml=2; }
+service AtlasControl {
+  rpc CreateConnection(CreateConnectionRequest) returns (Connection);
+  rpc Discover(DiscoverRequest) returns (DiscoverResponse);
+  rpc RunPipeline(RunPipelineRequest) returns (RunPipelineResponse);
+}
+message CreateConnectionRequest { string type=1; string name=2; map<string,string> config=3; }
+message Connection { string id=1; string name=2; string type=3; }
+message DiscoverRequest { string connection_id=1; }
+message DiscoverResponse { repeated Dataset datasets=1; }
+message RunPipelineRequest { string pipeline_id=1; string idempotency_key=2; }
+message RunPipelineResponse { string run_id=1; string state=2; }

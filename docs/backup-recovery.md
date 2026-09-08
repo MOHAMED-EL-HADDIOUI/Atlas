@@ -1,0 +1,2 @@
+# Backup / recovery (§58-59)
+PostgreSQL: `pg_dump -U atlas atlas` nightly (RPO 24h, RTO 1h). MinIO: bucket versioning + weekly `mc mirror` to second site. Metadata recovery test: restore dump into clean PG, run `migrations/001-003`, assert 34 tables + `SELECT count(*) FROM pipeline_runs` matches snapshot. Kafka retention 7d covers replay. Config recovery: compose + dex/vault configs in git; secrets re-sealed via Vault re-init (documented unseal ceremony). RPO/RTO are targets; only backup-restore has actually been exercised locally.

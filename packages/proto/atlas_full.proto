@@ -1,0 +1,24 @@
+syntax = "proto3";
+package atlas.v1;
+option go_package = "github.com/atlas/platform/proto;proto";
+message Connection { string id=1; string name=2; string type=3; string secret_ref=4; }
+message Dataset { string id=1; string source_id=2; string name=3; string schema_version=4; }
+message Profile { string dataset_id=1; int64 row_count=2; double quality_score=3; }
+message QualityRule { string type=1; string column=2; double threshold=3; string severity=4; }
+message Pipeline { string id=1; string name=2; int32 version=3; string spec_yaml=4; string state=5; }
+message LineageEdge { string src=1; string dst=2; string kind=3; string run_id=4; }
+message AiProposal { string plan_id=1; string recommendation=2; double confidence=3; string evidence_json=4; }
+service AtlasControl {
+  rpc CreateConnection(CreateConnectionRequest) returns (Connection);
+  rpc Discover(DiscoverRequest) returns (DiscoverResponse);
+  rpc Profile(ProfileRequest) returns (Profile);
+  rpc CreatePipeline(CreatePipelineRequest) returns (Pipeline);
+  rpc RunPipeline(RunPipelineRequest) returns (RunPipelineResponse);
+}
+message CreateConnectionRequest { string type=1; string name=2; map<string,string> config=3; }
+message DiscoverRequest { string connection_id=1; }
+message DiscoverResponse { repeated Dataset datasets=1; }
+message ProfileRequest { string dataset_id=1; string path=2; int32 sample_rows=3; }
+message CreatePipelineRequest { string name=1; string spec_yaml=2; }
+message RunPipelineRequest { string pipeline_id=1; string idempotency_key=2; }
+message RunPipelineResponse { string run_id=1; string state=2; }

@@ -1,0 +1,6 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: "{{ .Release.Name }}-api"}
+spec:
+  replicas: {{ .Values.control.replicas }}
+  template: {spec: {containers: [{name: api, image: "atlas/api:latest", ports: [{containerPort: 8080}]}]}}

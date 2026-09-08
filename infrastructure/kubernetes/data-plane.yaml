@@ -1,0 +1,5 @@
+# Spark/Flink/Trino/MinIO/Kafka deployments (production values via Helm)
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: atlas-data}
+data: {warehouse: s3://atlas/warehouse}

@@ -1,0 +1,1 @@
+export function QualityPanel({score}:{score:any}){ return (<div><h3>Quality {score?.overall_score}</h3><pre>{JSON.stringify(score,null,2)}</pre></div>); }

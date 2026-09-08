@@ -1,0 +1,6 @@
+global: {scrape_interval: 15s}
+scrape_configs:
+- {job_name: atlas-api, static_configs: [{targets: ["atlas-api:8080"]}], metrics_path: /metrics}
+- {job_name: atlas-worker, static_configs: [{targets: ["atlas-worker:9099"]}], metrics_path: /metrics}
+- {job_name: redpanda, static_configs: [{targets: ["redpanda:9644"]}], metrics_path: /metrics}
+- {job_name: trino, static_configs: [{targets: ["trino:8080"]}], metrics_path: /v1/jmx/metrics}

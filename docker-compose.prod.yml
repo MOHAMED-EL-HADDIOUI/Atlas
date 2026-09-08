@@ -1,0 +1,186 @@
+# Atlas LIVE distributed stack (§2-4). Small-resource dev = same architecture, fewer replicas.
+# Groups: control (API/meta/auth), data (event/stream/process/store/query), observability.
+# Usage: docker compose -f docker-compose.prod.yml up -d postgres redpanda minio
+#        ...then temporal/vault/dex, then trino/flink/spark, then atlas-*.
+name: atlas-prod
+networks:
+  atlas-control: {driver: bridge}
+  atlas-data: {driver: bridge}
+  atlas-observability: {driver: bridge}
+volumes: {pgdata: {}, redpandadata: {}, miniodata: {}, vaultdata: {}, spark-data: {}}
+
+services:
+  postgres:
+    image: postgres:16
+    networks: [atlas-control]
+    environment: {POSTGRES_USER: atlas, POSTGRES_PASSWORD: atlas, POSTGRES_DB: atlas}
+    ports: ["55432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data, ./migrations:/docker-entrypoint-initdb.d:ro]
+    healthcheck: {test: ["CMD-SHELL", "pg_isready -U atlas -d atlas"], interval: 5s, timeout: 3s, retries: 20}
+
+  redpanda: # Kafka-compatible broker + built-in Schema Registry (:8081)
+    image: redpandadata/redpanda:v26.2.2
+    networks: [atlas-control, atlas-data]
+    command:
+      - redpanda start --mode dev-container --smp 1 --memory 1G
+      - --kafka-addr internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr internal://redpanda:9092,external://localhost:19092
+      - --schema-registry-addr 0.0.0.0:8081
+    ports: ["19092:19092", "18082:8081", "19644:9644"]
+    volumes: [redpandadata:/var/lib/redpanda/data]
+    healthcheck: {test: ["CMD-SHELL", "rpk cluster health -X brokers=localhost:9092 --exit-when-healthy || exit 1"], interval: 10s, timeout: 5s, retries: 20}
+
+  minio:
+    image: minio/minio:latest
+    networks: [atlas-control, atlas-data]
+    command: server /data --console-address ":9001"
+    environment: {MINIO_ROOT_USER: minio, MINIO_ROOT_PASSWORD: minio12345}
+    ports: ["9100:9000", "9101:9001"]
+    volumes: [miniodata:/data]
+    healthcheck: {test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"], interval: 5s, timeout: 3s, retries: 20}
+
+  minio-init:
+    image: minio/mc:latest
+    networks: [atlas-data]
+    depends_on: {minio: {condition: service_healthy}}
+    entrypoint: ["/bin/sh", "-c", "mc alias set m http://minio:9000 minio minio12345 && mc mb -p m/atlas-warehouse m/atlas-quarantine || true && mc ls m/"]
+
+  iceberg-rest: # Iceberg REST catalog, JDBC backend on postgres, warehouse on MinIO
+    image: tabulario/iceberg-rest:latest
+    networks: [atlas-control, atlas-data]
+    environment:
+      CATALOG_JDBC_USER: atlas
+      CATALOG_JDBC_PASSWORD: atlas
+      CATALOG_JDBC_JDBC_URL: jdbc:postgresql://postgres:5432/atlas
+      CATALOG_WAREHOUSE: s3://atlas-warehouse/
+      CATALOG_S3_ENDPOINT: http://minio:9000
+      CATALOG_S3_ACCESS__KEY__ID: minio
+      CATALOG_S3_SECRET__ACCESS__KEY: minio12345
+      CATALOG_S3_PATH__STYLE__ACCESS: "true"
+      CATALOG_IO__IMPL: org.apache.iceberg.aws.s3.S3FileIO
+      AWS_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: minio
+      AWS_SECRET_ACCESS_KEY: minio12345
+    ports: ["8181:8181"]
+    depends_on: {postgres: {condition: service_healthy}, minio-init: {condition: service_completed_successfully}}
+    healthcheck: {test: ["CMD-SHELL", "bash -c 'cat </dev/null >/dev/tcp/localhost/8181'"], interval: 10s, timeout: 5s, retries: 20}
+
+  temporal:
+    image: temporalio/auto-setup:latest
+    networks: [atlas-control]
+    environment: {DB: postgres12, DB_PORT: "5432", POSTGRES_USER: atlas, POSTGRES_PWD: atlas, POSTGRES_SEEDS: postgres, DYNAMIC_CONFIG_FILE_PATH: config/dynamicconfig/docker.yaml}
+    ports: ["7233:7233", "18080:8080"]
+    depends_on: {postgres: {condition: service_healthy}}
+    healthcheck: {test: ["CMD-SHELL", "tctl --address temporal:7233 namespace list"], interval: 15s, timeout: 10s, retries: 20}
+
+  vault:
+    image: hashicorp/vault:latest
+    networks: [atlas-control]
+    environment: {VAULT_DEV_ROOT_TOKEN_ID: atlas-root, VAULT_DEV_LISTEN_ADDRESS: "0.0.0.0:8200"}
+    ports: ["8200:8200"]
+    volumes: [vaultdata:/vault/data]
+    cap_add: [IPC_LOCK]
+    healthcheck: {test: ["CMD", "vault", "status", "-address=http://127.0.0.1:8200"], interval: 5s, timeout: 3s, retries: 20}
+
+  dex: # real OIDC provider (static users for local demo)
+    image: dexidp/dex:v2.42.1
+    networks: [atlas-control]
+    command: ["dex", "serve", "/etc/dex/config.yaml"]
+    volumes: ["./infrastructure/dex/config.yaml:/etc/dex/config.yaml:ro"]
+    ports: ["5556:5556"]
+    healthcheck: {test: ["CMD", "wget", "-qO-", "http://localhost:5556/dex/.well-known/openid-configuration"], interval: 10s, timeout: 5s, retries: 20}
+
+  trino:
+    image: trinodb/trino:436
+    networks: [atlas-control, atlas-data]
+    ports: ["8084:8080"]
+    volumes: ["./infrastructure/trino/catalog:/etc/trino/catalog:ro"]
+    depends_on: {iceberg-rest: {condition: service_healthy}}
+    healthcheck: {test: ["CMD-SHELL", "curl -f http://localhost:8080/v1/info || exit 1"], interval: 15s, timeout: 10s, retries: 30}
+
+  flink-jobmanager:
+    image: pulsestream/flink:dev
+    networks: [atlas-data]
+    volumes: ["./infrastructure/flink/conf/flink-conf.yaml:/opt/flink/conf/flink-conf.yaml:ro"]
+    command: ["jobmanager"]
+    ports: ["8083:8081"]
+    environment: {JOB_MANAGER_RPC_ADDRESS: flink-jobmanager}
+    healthcheck: {test: ["CMD-SHELL", "curl -f http://localhost:8081/overview || exit 1"], interval: 10s, timeout: 5s, retries: 20}
+
+  flink-taskmanager:
+    image: pulsestream/flink:dev
+    networks: [atlas-data]
+    volumes: ["./infrastructure/flink/conf/flink-conf.yaml:/opt/flink/conf/flink-conf.yaml:ro"]
+    command: ["taskmanager"]
+    depends_on: {flink-jobmanager: {condition: service_healthy}}
+    environment: {JOB_MANAGER_RPC_ADDRESS: flink-jobmanager}
+
+  spark-master:
+    image: pulsestream/spark:dev
+    networks: [atlas-data]
+    volumes: [spark-data:/data]
+    command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.master.Master", "--host", "spark-master"]
+    ports: ["8085:8080", "7077:7077"]
+    environment: {SPARK_NO_DAEMONIZE: "true"}
+    healthcheck: {test: ["CMD-SHELL", "curl -f http://localhost:8080/ || exit 1"], interval: 15s, timeout: 10s, retries: 20}
+
+  spark-worker:
+    image: pulsestream/spark:dev
+    networks: [atlas-data]
+    volumes: [spark-data:/data]
+    command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.worker.Worker", "spark://spark-master:7077", "-m", "1G", "-c", "1"]
+    depends_on: {spark-master: {condition: service_healthy}}
+    environment: {SPARK_WORKER_MEMORY: 1G, SPARK_WORKER_CORES: "1"}
+
+  atlas-api:
+    build: {context: ., dockerfile: infrastructure/docker/Dockerfile.api}
+    networks: [atlas-control]
+    environment:
+      DATABASE_URL: postgres://atlas:atlas@postgres:5432/atlas?sslmode=disable
+      KAFKA_BROKERS: redpanda:9092
+      SCHEMA_REGISTRY_URL: http://redpanda:8081
+      TEMPORAL_ADDRESS: temporal:7233
+      S3_ENDPOINT: http://minio:9000
+      VAULT_ADDR: http://vault:8200
+      OIDC_ISSUER: http://dex:5556/dex
+    ports: ["8080:8080"]
+    depends_on: {postgres: {condition: service_healthy}, redpanda: {condition: service_healthy}}
+
+  atlas-worker:
+    build: {context: ., dockerfile: infrastructure/docker/Dockerfile.worker}
+    networks: [atlas-control, atlas-data]
+    environment:
+      DATABASE_URL: postgres://atlas:atlas@postgres:5432/atlas?sslmode=disable
+      KAFKA_BROKERS: redpanda:9092
+      TEMPORAL_ADDRESS: temporal:7233
+      S3_ENDPOINT: http://minio:9000
+      ICEBERG_REST_URI: http://iceberg-rest:8181
+    depends_on: {postgres: {condition: service_healthy}, temporal: {condition: service_healthy}}
+
+  atlas-ai:
+    build: {context: ., dockerfile: infrastructure/docker/Dockerfile.ai}
+    networks: [atlas-control]
+    ports: ["8081:8081"]
+    environment: {DATABASE_URL: postgres://atlas:atlas@postgres:5432/atlas?sslmode=disable, MODEL_PROVIDER: mock}
+    depends_on: {postgres: {condition: service_healthy}}
+
+  prometheus:
+    image: prom/prometheus:v3.14.0
+    networks: [atlas-observability, atlas-control]
+    ports: ["9090:9090"]
+    volumes: ["./infrastructure/docker/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+    depends_on: {atlas-api: {condition: service_started}}
+
+  grafana:
+    image: grafana/grafana:13.1
+    networks: [atlas-observability]
+    ports: ["3001:3000"]
+    environment: {GF_SECURITY_ADMIN_PASSWORD: atlas}
+    volumes: ["./infrastructure/docker/grafana_dashboards:/etc/grafana/provisioning/dashboards:ro"]
+
+  atlas-web:
+    build: {context: ., dockerfile: infrastructure/docker/Dockerfile.web}
+    networks: [atlas-control]
+    ports: ["3000:3000"]
+    environment: {NEXT_PUBLIC_API_URL: http://localhost:8080, OIDC_ISSUER: http://localhost:5556/dex}
+    depends_on: {atlas-api: {condition: service_started}}

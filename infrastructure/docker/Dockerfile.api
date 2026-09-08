@@ -1,0 +1,6 @@
+FROM golang:1.25-alpine
+WORKDIR /app
+COPY apps/api/ ./
+RUN go build -o atlas-api .
+EXPOSE 8080
+CMD ["./atlas-api"]

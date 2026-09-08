@@ -1,0 +1,5 @@
+{"$schema":"http://json-schema.org/draft-07/schema#","title":"AtlasEvent","type":"object",
+ "required":["event_id","event_type","version","timestamp"],
+ "properties":{"event_id":{"type":"string"},"event_type":{"type":"string"},"version":{"type":"integer"},
+ "source_id":{"type":"string"},"dataset_id":{"type":"string"},"timestamp":{"type":"string","format":"date-time"},
+ "payload":{"type":"object"},"trace_id":{"type":"string"}}}

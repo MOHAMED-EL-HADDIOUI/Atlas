@@ -1,0 +1,5 @@
+{"title":"Atlas Overview","panels":[
+  {"title":"pipeline runs","targets":[{"expr":"atlas_pipeline_runs_total"}]},
+  {"title":"failures","targets":[{"expr":"atlas_pipeline_failures_total"}]},
+  {"title":"api latency p95","targets":[{"expr":"histogram_quantile(0.95, atlas_api_request_duration_seconds_bucket)"}]},
+  {"title":"kafka lag","targets":[{"expr":"atlas_kafka_consumer_lag"}]}]}

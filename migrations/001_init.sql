@@ -1,0 +1,16 @@
+CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+CREATE TABLE organizations(id UUID PRIMARY KEY DEFAULT gen_random_uuid(), name TEXT NOT NULL);
+CREATE TABLE projects(id UUID PRIMARY KEY DEFAULT gen_random_uuid(), org_id UUID REFERENCES organizations(id), name TEXT, env TEXT DEFAULT 'dev');
+CREATE TABLE users(id UUID PRIMARY KEY DEFAULT gen_random_uuid(), email TEXT UNIQUE NOT NULL);
+CREATE TABLE connections(id UUID PRIMARY KEY DEFAULT gen_random_uuid(), project_id UUID, name TEXT, type TEXT, secret_ref TEXT NOT NULL);
+CREATE TABLE sources(id UUID PRIMARY KEY DEFAULT gen_random_uuid(), connection_id UUID, name TEXT);
+CREATE TABLE datasets(id UUID PRIMARY KEY DEFAULT gen_random_uuid(), source_id UUID, name TEXT, schema_version INT DEFAULT 1);
+CREATE TABLE schemas(id UUID PRIMARY KEY DEFAULT gen_random_uuid(), dataset_id UUID, version INT, definition JSONB);
+CREATE TABLE columns(id UUID PRIMARY KEY DEFAULT gen_random_uuid(), schema_id UUID, name TEXT, dtype TEXT, nullable BOOL);
+CREATE TABLE pipelines(id UUID PRIMARY KEY DEFAULT gen_random_uuid(), project_id UUID, name TEXT, version INT DEFAULT 1, spec_yaml TEXT);
+CREATE TABLE pipeline_runs(id UUID PRIMARY KEY DEFAULT gen_random_uuid(), pipeline_id UUID, state TEXT, run_uid TEXT UNIQUE, attempt INT DEFAULT 1);
+CREATE TABLE quality_rules(id UUID PRIMARY KEY DEFAULT gen_random_uuid(), dataset_id UUID, definition JSONB, version INT DEFAULT 1);
+CREATE TABLE quality_results(id UUID PRIMARY KEY DEFAULT gen_random_uuid(), dataset_id UUID, run_id UUID, score FLOAT, details JSONB, created_at TIMESTAMPTZ DEFAULT now());
+CREATE TABLE lineage_edges(id UUID PRIMARY KEY DEFAULT gen_random_uuid(), src TEXT, dst TEXT, kind TEXT, run_id UUID, meta JSONB);
+CREATE TABLE audit_logs(id UUID PRIMARY KEY DEFAULT gen_random_uuid(), actor TEXT, action TEXT, target TEXT, created_at TIMESTAMPTZ DEFAULT now());
+CREATE INDEX idx_runs_pipeline ON pipeline_runs(pipeline_id);

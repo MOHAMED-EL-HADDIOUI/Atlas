@@ -1,0 +1,8 @@
+pipeline:
+  name: orders_pipeline
+  source: {type: csv, dataset: demo/orders.csv}
+  ingestion: {mode: incremental}
+  transformations: [normalize_dates, standardize_currency, remove_duplicates]
+  quality: [{primary_key: order_id}, {not_null: customer_id}]
+  sink: {type: iceberg, layer: silver}
+  schedule: {type: event}

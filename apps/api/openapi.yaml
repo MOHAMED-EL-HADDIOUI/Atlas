@@ -1,0 +1,24 @@
+openapi: 3.0.0
+info: {title: Atlas API, version: 0.2.0}
+paths:
+  /connections: {post: {summary: Create connection, operationId: createConnection}, get: {summary: List connections}}
+  /discover: {post: {summary: Discover datasets}}
+  /profile: {post: {summary: Profile dataset}}
+  /datasets: {get: {summary: List datasets}}
+  /datasets/{id}: {get: {summary: Get dataset}}
+  /datasets/{id}/schema: {get: {summary: Dataset schema}}
+  /datasets/{id}/quality: {get: {summary: Dataset quality}}
+  /pipelines: {post: {summary: Create pipeline}, get: {summary: List pipelines}}
+  /pipelines/{id}/run: {post: {summary: Run pipeline}}
+  /pipelines/{id}/pause: {post: {summary: Pause}}
+  /pipelines/{id}/resume: {post: {summary: Resume}}
+  /pipelines/{id}/rollback: {post: {summary: Rollback}}
+  /runs: {get: {summary: List runs}}
+  /runs/{id}: {get: {summary: Get run}}
+  /lineage: {get: {summary: Lineage graph}}
+  /incidents: {get: {summary: Incidents}}
+  /ai/analyze: {post: {summary: AI analyze}}
+  /ai/generate-pipeline: {post: {summary: AI generate pipeline}}
+components:
+  securitySchemes: {bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}}
+security: [{bearerAuth: []}]

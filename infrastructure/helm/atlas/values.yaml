@@ -1,0 +1,4 @@
+control: {replicas: 2}
+data: {engine: spark}
+ai: {provider: mock}
+observability: {enabled: true}

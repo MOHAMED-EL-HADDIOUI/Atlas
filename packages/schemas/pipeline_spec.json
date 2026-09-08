@@ -1,0 +1,4 @@
+{"$schema":"http://json-schema.org/draft-07/schema#","title":"PipelineSpec","type":"object",
+ "required":["pipeline"],"properties":{"pipeline":{"type":"object","required":["name","source","sink"],
+ "properties":{"name":{"type":"string"},"source":{"type":"object"},"ingestion":{"type":"object"},
+ "transformations":{"type":"array"},"quality":{"type":"array"},"sink":{"type":"object"},"schedule":{"type":"object"}}}}}

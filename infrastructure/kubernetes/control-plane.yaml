@@ -1,0 +1,9 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: atlas-api}
+spec: {replicas: 2, selector: {matchLabels: {app: atlas-api}}, template: {metadata: {labels: {app: atlas-api}}, spec: {containers: [{name: api, image: atlas/api:latest, ports: [{containerPort: 8080}], readinessProbe: {httpGet: {path: /ready, port: 8080}}, resources: {limits: {cpu: "1", memory: 512Mi}}}]}}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: atlas-api}
+spec: {selector: {app: atlas-api}, ports: [{port: 80, targetPort: 8080}]}

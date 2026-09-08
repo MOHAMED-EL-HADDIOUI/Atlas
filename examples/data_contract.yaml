@@ -1,0 +1,4 @@
+dataset: customers
+schema: {customer_id: {type: string, nullable: false}, email: {type: string, nullable: false}}
+quality: {completeness: 0.99, uniqueness: 0.98}
+freshness: {max_delay_minutes: 30}

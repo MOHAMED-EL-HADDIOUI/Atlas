@@ -1,0 +1,5 @@
+{"title":"Atlas Data Quality","panels":[
+  {"title":"quality score","targets":[{"expr":"quality_score"}]},
+  {"title":"top failing datasets","targets":[{"expr":"top(5,quality_failures)"}]},
+  {"title":"freshness SLA","targets":[{"expr":"freshness_breach"}]},
+  {"title":"schema drift","targets":[{"expr":"schema_changes"}]}]}

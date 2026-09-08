@@ -1,0 +1,19 @@
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: {name: atlas-api}
+spec: {scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: atlas-api}, minReplicas: 2, maxReplicas: 10, metrics: [{type: Resource, resource: {name: cpu, target: {type: Utilization, averageUtilization: 70}}}]}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: {name: atlas-api}
+spec: {minAvailable: 1, selector: {matchLabels: {app: atlas-api}}}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: atlas-default}
+spec: {podSelector: {}, policyTypes: [Ingress, Egress], ingress: [{from: [{podSelector: {}}]}], egress: [{to: [{podSelector: {}}]}]}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata: {name: atlas-compact}
+spec: {schedule: "0 2 * * *", jobTemplate: {spec: {template: {spec: {containers: [{name: compact, image: atlas/worker:latest, args: ["compact"]}], restartPolicy: OnFailure}}}}}

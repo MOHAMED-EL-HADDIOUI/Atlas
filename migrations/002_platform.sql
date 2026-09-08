@@ -1,0 +1,21 @@
+-- Full domain model (§52): memberships/roles/versions/tasks/results/anomalies/incidents/ai/audit/alerts/plan/checkpoint/watermark
+CREATE TABLE IF NOT EXISTS memberships(id UUID PRIMARY KEY DEFAULT gen_random_uuid(), org_id UUID, user_id UUID, role TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS roles(name TEXT PRIMARY KEY, permissions JSONB);
+CREATE TABLE IF NOT EXISTS dataset_versions(id UUID PRIMARY KEY DEFAULT gen_random_uuid(), dataset_id UUID, version INT, created_at TIMESTAMPTZ DEFAULT now());
+CREATE TABLE IF NOT EXISTS schema_versions(id UUID PRIMARY KEY DEFAULT gen_random_uuid(), dataset_id UUID, version INT, definition JSONB, created_at TIMESTAMPTZ DEFAULT now());
+CREATE TABLE IF NOT EXISTS pipeline_versions(id UUID PRIMARY KEY DEFAULT gen_random_uuid(), pipeline_id UUID, version INT, spec_yaml TEXT, created_at TIMESTAMPTZ DEFAULT now());
+CREATE TABLE IF NOT EXISTS pipeline_tasks(id UUID PRIMARY KEY DEFAULT gen_random_uuid(), run_id UUID, name TEXT, state TEXT, attempt INT DEFAULT 1);
+CREATE TABLE IF NOT EXISTS quality_results(id UUID PRIMARY KEY DEFAULT gen_random_uuid(), dataset_id UUID, run_id UUID, score FLOAT, details JSONB, created_at TIMESTAMPTZ DEFAULT now());
+CREATE TABLE IF NOT EXISTS quality_issues(id UUID PRIMARY KEY DEFAULT gen_random_uuid(), dataset_id UUID, rule JSONB, message TEXT, created_at TIMESTAMPTZ DEFAULT now());
+CREATE TABLE IF NOT EXISTS anomalies(id UUID PRIMARY KEY DEFAULT gen_random_uuid(), dataset_id UUID, kind TEXT, details JSONB, created_at TIMESTAMPTZ DEFAULT now());
+CREATE TABLE IF NOT EXISTS incidents(id UUID PRIMARY KEY DEFAULT gen_random_uuid(), pipeline_id UUID, status TEXT DEFAULT 'OPEN', root_cause TEXT, created_at TIMESTAMPTZ DEFAULT now());
+CREATE TABLE IF NOT EXISTS lineage_nodes(id TEXT PRIMARY KEY, kind TEXT, meta JSONB);
+CREATE TABLE IF NOT EXISTS ai_agents(name TEXT PRIMARY KEY, config JSONB);
+CREATE TABLE IF NOT EXISTS ai_runs(id UUID PRIMARY KEY DEFAULT gen_random_uuid(), agent TEXT, input_hash TEXT, prompt_version TEXT, model TEXT, output_valid BOOL, created_at TIMESTAMPTZ DEFAULT now());
+CREATE TABLE IF NOT EXISTS ai_recommendations(id UUID PRIMARY KEY DEFAULT gen_random_uuid(), run_id UUID, recommendation JSONB, evidence JSONB, confidence FLOAT);
+CREATE TABLE IF NOT EXISTS alerts(id UUID PRIMARY KEY DEFAULT gen_random_uuid(), kind TEXT, target TEXT, dedup_key TEXT UNIQUE, created_at TIMESTAMPTZ DEFAULT now());
+CREATE TABLE IF NOT EXISTS alert_events(id UUID PRIMARY KEY DEFAULT gen_random_uuid(), alert_id UUID, payload JSONB, created_at TIMESTAMPTZ DEFAULT now());
+CREATE TABLE IF NOT EXISTS execution_plans(id UUID PRIMARY KEY DEFAULT gen_random_uuid(), pipeline_id UUID, plan JSONB, cost JSONB, created_at TIMESTAMPTZ DEFAULT now());
+CREATE TABLE IF NOT EXISTS checkpoints(run_id TEXT, shard TEXT, "offset" BIGINT, watermark TEXT, snapshot TEXT, PRIMARY KEY(run_id, shard));
+CREATE TABLE IF NOT EXISTS watermarks(dataset_id UUID, column_name TEXT, value TEXT, PRIMARY KEY(dataset_id, column_name));
+CREATE TABLE IF NOT EXISTS connection_credentials(connection_id UUID PRIMARY KEY, secret_ref TEXT NOT NULL);

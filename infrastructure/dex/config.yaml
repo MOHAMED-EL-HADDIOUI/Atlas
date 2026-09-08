@@ -1,0 +1,12 @@
+issuer: http://localhost:5556/dex
+storage: {type: memory}
+web: {http: 0.0.0.0:5556}
+enablePasswordDB: true
+oauth2: {skipApprovalScreen: true}
+staticClients:
+- {id: atlas-web, name: Atlas Web, secret: atlas-secret, redirectURIs: ["http://localhost:3000/callback"]}
+staticPasswords:
+- {email: admin@atlas.local, hash: "$2b$10$y0j4yWFVI1F3OyW1YCV3LeOQVCqkLwjZtz4tXusZEs0rNiCUUm76i", username: admin, userID: admin-1, groups: [admins]}
+- {email: engineer@atlas.local, hash: "$2b$10$y0j4yWFVI1F3OyW1YCV3LeOQVCqkLwjZtz4tXusZEs0rNiCUUm76i", username: engineer, userID: eng-1, groups: [engineers]}
+connectors: []
+# local-demo password for both users: "atlas-demo-pass" (bcrypt, rotate for any shared env)
