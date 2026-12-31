@@ -7,3 +7,10 @@ demo_data/
 *.duckdb
 .env
 warehouse_live/
+
+# Local environment files and credentials
+.env
+.env.*
+!.env.example
+!.env.*.example
+!.env.template.secure
